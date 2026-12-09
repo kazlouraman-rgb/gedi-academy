@@ -531,7 +531,7 @@ Licenza: https://www.pexels.com/license/
  const tracks=[document.getElementById('wrappedMusic'),document.getElementById('communityMusic'),document.getElementById('futureMusic')];
  const button=document.getElementById('musicToggle'),progress=document.getElementById('progress');
  const level=.30,fadeMs=3000;
- let wanted=true,selected=-1,epoch=0,frame=0,pending=false;
+ let wanted=false,selected=-1,epoch=0,frame=0,pending=false;
  tracks.forEach(a=>{a.volume=0;a.muted=false;a.defaultMuted=false;a.loop=true;});
  const section=()=>{const i=target??Number(progress.dataset.current||0);return i>=12?2:i>=7?1:0;};
  function sync(){const playing=tracks.some(a=>!a.paused&&!a.ended);button.setAttribute('aria-pressed',String(playing));const label=playing?'Disattiva musica':'Attiva musica';button.setAttribute('aria-label',label);button.title=label;}
@@ -547,7 +547,7 @@ Licenza: https://www.pexels.com/license/
   if(incoming.paused)incoming.volume=hadSound?0:level;
   pending=true;
   let play;
-  try{play=incoming.play();}catch(e){pending=false;sync();return;}
+  try{play=incoming.play();}catch(e){pending=false;if(tracks.every(a=>a.paused))wanted=false;sync();return;}
   Promise.resolve(play).then(()=>{
    if(id!==epoch){if(!wanted||(tracks[selected]!==incoming&&incoming.volume<=.001)){incoming.pause();incoming.volume=0;}return;}
    pending=false;
@@ -556,14 +556,12 @@ Licenza: https://www.pexels.com/license/
    const from=incoming.volume, out=others.map(a=>a.volume), t0=performance.now();
    function tick(t){if(id!==epoch||!wanted)return;const x=Math.max(0,Math.min(1,(t-t0)/fadeMs));incoming.volume=from+(level-from)*x;others.forEach((a,i)=>{a.volume=out[i]*(1-x);});if(x<1)frame=requestAnimationFrame(tick);else{others.forEach(a=>{a.pause();a.volume=0;});frame=0;sync();}}
    frame=requestAnimationFrame(tick);sync();
-  }).catch(()=>{if(id===epoch){pending=false;sync();}});
+  }).catch(()=>{if(id===epoch){pending=false;if(tracks.every(a=>a.paused))wanted=false;sync();}});
  }
- button.addEventListener('click',()=>{if(tracks.some(a=>!a.paused)){wanted=false;stop();}else{wanted=true;choose(true);}});
- function firstInteraction(e){if(e.target instanceof Element&&e.target.closest('#musicToggle'))return;if(wanted&&tracks[section()].paused&&!pending)choose(true);}
- for(const name of ['pointerdown','pointerup','click','touchend','keydown','wheel'])document.addEventListener(name,firstInteraction,{capture:true,passive:true});
+ button.addEventListener('click',()=>{if(wanted){wanted=false;stop();}else{wanted=true;choose(true);}});
  tracks.forEach(a=>{for(const name of ['play','playing','pause','ended','error'])a.addEventListener(name,sync);});
  new MutationObserver(()=>choose()).observe(progress,{attributes:true,attributeFilter:['data-current']});
  document.addEventListener('wrappednavigate',()=>choose());
- window.addEventListener('load',()=>choose(),{once:true});sync();choose();
+ sync();
 })();
 </script></body></html>
